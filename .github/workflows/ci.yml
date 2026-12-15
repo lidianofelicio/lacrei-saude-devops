@@ -1,0 +1,78 @@
+name: CI da API
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint com Ruff
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements-dev.txt
+      - run: ruff check --no-cache .
+
+  tests:
+    name: Testes Django
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt
+      - run: python manage.py test -v 2
+
+  build:
+    name: Build Docker e teste HTTP
+    needs: [lint, tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Construir imagem do commit
+        run: docker build -t "lacrei-api:$GITHUB_SHA" .
+      - name: Iniciar API com chave temporária
+        run: |
+          DJANGO_SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(64))')
+          echo "::add-mask::$DJANGO_SECRET_KEY"
+          export DJANGO_SECRET_KEY
+          docker run -d --name api-ci -p 127.0.0.1:8000:8000 \
+            -e DJANGO_SECRET_KEY "lacrei-api:$GITHUB_SHA"
+      - name: Verificar usuário e resposta de saúde
+        run: |
+          uid=$(docker exec api-ci id -u)
+          test "$uid" -ne 0
+          curl --fail --silent --show-error --retry 10 --retry-delay 2 \
+            --retry-connrefused --max-time 5 -o health.json \
+            -w '%{http_code}' http://127.0.0.1:8000/health > status.txt
+          test "$(cat status.txt)" = 200
+          jq -e '. == {"status":"ok"}' health.json
+      - name: Coletar logs e remover container
+        if: always()
+        run: |
+          if docker container inspect api-ci > /dev/null 2>&1; then
+            docker logs api-ci
+            docker rm -f api-ci
+          fi

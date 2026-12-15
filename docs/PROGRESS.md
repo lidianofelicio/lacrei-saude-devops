@@ -14,7 +14,7 @@ A imagem 1.0 registrou erro de permissão em `/.gunicorn` ao iniciar o canal de 
 
 O cliente PowerShell alternou entre as portas 8000, 8001, 8000 e 8001. As quatro consultas a /health retornaram HTTP 200 e `{"status":"ok"}`. Ensaio local sem alteração de roteamento ou deploy.
 
-No Docker local, o Ruff 0.14.10 retornou `All checks passed!` com Python 3.13 e as regras de `ruff.toml`. Próxima ação — automatizar lint, testes e build no GitHub Actions.
+No Docker local, o Ruff 0.14.10 retornou `All checks passed!` com Python 3.13 e as regras de `ruff.toml`. O PR #1 foi integrado à main sem execução de CI. Próxima ação — validar o workflow da branch feat/ci-pipeline no GitHub Actions.
 
 ## Critérios de entrega
 
