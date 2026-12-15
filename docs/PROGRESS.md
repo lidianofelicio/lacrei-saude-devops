@@ -12,7 +12,9 @@ O Docker reportou `healthy` para lacrei-saude-devops. A consulta pelo Windows a 
 
 A imagem 1.0 registrou erro de permissão em `/.gunicorn` ao iniciar o canal de administração. O Dockerfile passou a usar `--no-control-socket` (Gunicorn >= 25.1.0), pois o serviço dispensa esse canal. O build da imagem 1.1 concluiu 12/12 etapas em 9,9 s. Gunicorn 27.0.1 iniciou sem o erro nos logs observados, com UID/GID 1000 e estado healthy.
 
-O cliente PowerShell alternou entre as portas 8000, 8001, 8000 e 8001. As quatro consultas a /health retornaram HTTP 200 e `{"status":"ok"}`. Ensaio local sem alteração de roteamento ou deploy. Próxima ação — validar o lint com Ruff.
+O cliente PowerShell alternou entre as portas 8000, 8001, 8000 e 8001. As quatro consultas a /health retornaram HTTP 200 e `{"status":"ok"}`. Ensaio local sem alteração de roteamento ou deploy.
+
+No Docker local, o Ruff 0.14.10 retornou `All checks passed!` com Python 3.13 e as regras de `ruff.toml`. Próxima ação — automatizar lint, testes e build no GitHub Actions.
 
 ## Critérios de entrega
 
@@ -30,6 +32,7 @@ O cliente PowerShell alternou entre as portas 8000, 8001, 8000 e 8001. As quatro
 - [x] Conferir healthcheck e resposta HTTP pelo Windows.
 - [x] Conferir usuário não-root e logs em stdout/stderr no container em execução.
 - [x] Validar a correção do erro de inicialização do canal de administração na imagem 1.1.
+- [x] Executar o lint com Ruff no Docker local.
 - [ ] Configurar GitHub Actions com permissões mínimas, lint Ruff, testes e build Docker. Verificar os resultados e logs sem expor segredos.
 
 ### 17/12 · README.md

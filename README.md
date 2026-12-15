@@ -24,6 +24,16 @@ docker ps --filter "name=lacrei-local"
 
 O processo usa UID e GID 1000. O Docker consulta a rota de saúde periodicamente. Para encerrar e remover apenas esse container de demonstração, execute `docker stop lacrei-local` e depois `docker rm lacrei-local`.
 
+## Lint com Ruff
+
+Na raiz do projeto, execute no PowerShell com Docker Desktop em modo Linux.
+
+```powershell
+docker run --rm --user 1000:1000 -e HOME=/tmp -v "${PWD}:/app:ro" -w /app python:3.13-slim sh -c 'python -m venv /tmp/venv && /tmp/venv/bin/pip install -r requirements-dev.txt && /tmp/venv/bin/ruff check --no-cache .'
+```
+
+O Ruff verifica o código com as regras de `ruff.toml`. O diretório do projeto é montado somente para leitura. A versão do Ruff está fixada em `requirements-dev.txt` e fica fora da imagem da API.
+
 ## Testes
 
 ```powershell
