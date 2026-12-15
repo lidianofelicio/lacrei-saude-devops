@@ -1,0 +1,7 @@
+**
+!requirements.txt
+!requirements-server.txt
+!manage.py
+!api/
+api/**
+!api/*.py
