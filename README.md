@@ -1,0 +1,55 @@
+# Lacrei Saúde — Desafio DevOps
+
+API de demonstração em Django 5.2 e Python 3.13. A rota `GET /health` retorna HTTP 200 com `{"status": "ok"}`. Ela verifica se o servidor consegue responder a uma consulta HTTP. O serviço não usa banco de dados nem processa dados de pacientes.
+
+## Execução com Docker
+
+Com o Docker Desktop em modo Linux, abra o PowerShell na raiz do repositório. Os comandos abaixo criam uma chave temporária para desenvolvimento e limitam o acesso ao computador local.
+
+```powershell
+docker build -t lacrei-saude-api:local .
+$env:DJANGO_SECRET_KEY = docker run --rm lacrei-saude-api:local python -c "import secrets; print(secrets.token_urlsafe(64))"
+docker run -d --name lacrei-local -p 127.0.0.1:8080:8000 -e DJANGO_SECRET_KEY lacrei-saude-api:local
+Remove-Item Env:DJANGO_SECRET_KEY
+```
+
+Depois que o Gunicorn iniciar, confira a resposta, o usuário e os logs.
+
+```powershell
+curl.exe -i http://127.0.0.1:8080/health
+docker exec lacrei-local id
+docker logs --tail 15 lacrei-local
+docker ps --filter "name=lacrei-local"
+```
+
+O processo usa UID e GID 1000. O Docker consulta a rota de saúde periodicamente. Para encerrar e remover apenas esse container de demonstração, execute `docker stop lacrei-local` e depois `docker rm lacrei-local`.
+
+## Testes
+
+```powershell
+docker run --rm lacrei-saude-api:local python manage.py test -v 2
+```
+
+Os testes verificam o conteúdo exato da resposta, o erro 404 para uma rota inexistente e o erro 405 para POST, PUT, PATCH e DELETE em `/health`. O comando de teste gera sua própria chave temporária.
+
+## Execução local sem Docker
+
+Com Python 3.13 e o inicializador `py` disponíveis no Windows, execute na raiz do projeto.
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe manage.py test -v 2
+$env:DJANGO_SECRET_KEY = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(64))"
+.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8080
+```
+
+Consulte [a rota de saúde](http://127.0.0.1:8080/health). Use Ctrl+C para encerrar o servidor de desenvolvimento e `Remove-Item Env:DJANGO_SECRET_KEY` para limpar a variável da sessão. O arquivo `.env.example` documenta os nomes das variáveis. O Django lê os valores do ambiente do processo.
+
+## Diagnóstico e decisões
+
+Na imagem 1.0, a rota de saúde respondia apesar de um erro de permissão em `/.gunicorn`. O canal administrativo do Gunicorn tentava criar um diretório na raiz. Como o serviço dispensa esse canal, a versão 1.1 o desativou com `--no-control-socket`. A nova execução manteve UID 1000, respondeu HTTP 200 e iniciou sem o erro nos logs observados.
+
+## Uso de IA e Refatoração
+
+ChatGPT e Codex auxiliaram na API, testes, configuração Docker e documentação. A primeira configuração gerada não previu a tentativa de escrita do Gunicorn na raiz. A inspeção dos logs revelou a falha e orientou a correção descrita acima. Os testes e as duas imagens foram executados localmente com Docker. A execução nativa no Windows ainda precisa de validação.
