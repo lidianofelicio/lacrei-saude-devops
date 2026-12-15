@@ -4,18 +4,19 @@ Entrega até **18/12/2026 às 23h59, horário de Brasília**. Reservar o dia 18 
 
 ## Retomada
 
-Em 15/12, repositório Git local iniciado na branch main. Git 2.55.0 disponível. O comando python --version falhou no atalho WindowsApps. O Python interno do Codex é 3.12.14. Python 3.13 ainda não confirmado. Docker CLI encontrado, mas docker version não conseguiu acessar dockerDesktopLinuxEngine. Nenhum build confirmado.
+Em 15/12, o comando `docker run --rm python:3.13-slim python --version` retornou `Python 3.13.16` no PowerShell do candidato. O acesso ao Docker pelo Codex retornou permissão negada. A imagem da aplicação ainda não foi construída.
 
-Próxima ação — verificar Python 3.13 e o mecanismo Linux do Docker Desktop. Criar ambiente virtual e implementar a API com testes. O Docker pode ser verificado em paralelo ao desenvolvimento da API.
+O PowerShell confirmou Django 5.2.20, asgiref 3.14.0 e sqlparse 0.6.1. Com as versões fixadas e UID/GID 1000, os três testes passaram em 0,005 s (200 e JSON exato, 404, 405). Nenhum banco foi necessário. Próxima ação — construir a imagem e validar a API via HTTP.
 
 ## Critérios de entrega
 
 ### 15/12 · Aplicação
 
 - [x] Iniciar Git local e registrar instruções de continuidade.
-- [ ] Configurar Python 3.13, Django 5 e dependências via pip.
-- [ ] Implementar GET /health e testar código 200, JSON esperado e ausência de informações sensíveis.
-- [ ] Criar .env.example com placeholders e validar exclusão do .env do Git.
+- [x] Validar Python 3.13 no Docker.
+- [x] Validar Django 5 e dependências via pip.
+- [x] Implementar GET /health e testar código 200, JSON esperado e ausência de informações sensíveis.
+- [x] Criar .env.example com placeholders e validar exclusão do .env do Git.
 
 ### 16/12 · Container e automação
 
@@ -38,4 +39,4 @@ Próxima ação — verificar Python 3.13 e o mecanismo Linux do Docker Desktop.
 
 ## Registro de IA e decisões
 
-15/12 — ChatGPT/Codex organizou os critérios, iniciou o Git e verificou ferramentas locais. Nenhuma correção de código ou execução do pipeline registrada até aqui.
+15/12 — ChatGPT/Codex organizou os critérios, iniciou o Git, preparou a API e escreveu os testes. O PowerShell rejeitou a sequência com && na primeira tentativa. O comando com aspas simples e o nome requirements.txt corrigido funcionou. O alerta do pip sobre root desapareceu ao usar um usuário sem privilégios e um ambiente virtual temporário.
