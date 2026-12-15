@@ -4,7 +4,7 @@ Entrega até **18/12/2026 às 23h59, horário de Brasília**. Reservar o dia 18 
 
 ## Retomada
 
-Em 15/12, repositório Git local iniciado na branch main. Git 2.55.0 disponível. O comando python aponta para WindowsApps e a versão 3.13 ainda precisa ser confirmada. Docker CLI encontrado, mas docker version não conseguiu acessar dockerDesktopLinuxEngine. Nenhum build confirmado.
+Em 15/12, repositório Git local iniciado na branch main. Git 2.55.0 disponível. O comando python --version falhou no atalho WindowsApps. O Python interno do Codex é 3.12.14. Python 3.13 ainda não confirmado. Docker CLI encontrado, mas docker version não conseguiu acessar dockerDesktopLinuxEngine. Nenhum build confirmado.
 
 Próxima ação — verificar Python 3.13 e o mecanismo Linux do Docker Desktop. Criar ambiente virtual e implementar a API com testes. O Docker pode ser verificado em paralelo ao desenvolvimento da API.
 
