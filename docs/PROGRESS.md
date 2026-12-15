@@ -8,7 +8,9 @@ Em 15/12, o PowerShell confirmou Python 3.13.16 na imagem base. A primeira tenta
 
 O PowerShell confirmou Django 5.2.20, asgiref 3.14.0 e sqlparse 0.6.1. Com as versões fixadas e UID/GID 1000, os três testes passaram em 0,005 s (200 e JSON exato, 404, 405). Nenhum banco foi necessário.
 
-O Docker reportou `healthy` para lacrei-saude-devops. A consulta pelo Windows a `http://127.0.0.1:8000/health` retornou HTTP 200 e `{"status": "ok"}` via Gunicorn. Próxima ação — verificar usuário e logs do container.
+O Docker reportou `healthy` para lacrei-saude-devops. A consulta pelo Windows a `http://127.0.0.1:8000/health` retornou HTTP 200 e `{"status": "ok"}` via Gunicorn. O comando `id` confirmou UID/GID 1000 e `docker logs` exibiu registros de acesso e inicialização.
+
+A imagem 1.0 registrou erro de permissão em `/.gunicorn` ao iniciar o canal de administração. O Dockerfile passou a usar `--no-control-socket` (Gunicorn >= 25.1.0), pois o serviço dispensa esse canal. Próxima ação — construir a imagem 1.1 e confirmar resposta, usuário e logs sem esse erro.
 
 ## Critérios de entrega
 
@@ -24,7 +26,8 @@ O Docker reportou `healthy` para lacrei-saude-devops. A consulta pelo Windows a 
 
 - [x] Criar Dockerfile e .dockerignore e validar o build local.
 - [x] Conferir healthcheck e resposta HTTP pelo Windows.
-- [ ] Conferir usuário não-root e logs em stdout/stderr no container em execução.
+- [x] Conferir usuário não-root e logs em stdout/stderr no container em execução.
+- [ ] Validar a correção do erro de inicialização do canal de administração na imagem 1.1.
 - [ ] Configurar GitHub Actions com permissões mínimas, lint Ruff, testes e build Docker. Verificar os resultados e logs sem expor segredos.
 
 ### 17/12 · README.md
