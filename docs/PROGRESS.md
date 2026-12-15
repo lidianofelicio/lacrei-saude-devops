@@ -10,7 +10,9 @@ O PowerShell confirmou Django 5.2.20, asgiref 3.14.0 e sqlparse 0.6.1. Com as ve
 
 O Docker reportou `healthy` para lacrei-saude-devops. A consulta pelo Windows a `http://127.0.0.1:8000/health` retornou HTTP 200 e `{"status": "ok"}` via Gunicorn. O comando `id` confirmou UID/GID 1000 e `docker logs` exibiu registros de acesso e inicialização.
 
-A imagem 1.0 registrou erro de permissão em `/.gunicorn` ao iniciar o canal de administração. O Dockerfile passou a usar `--no-control-socket` (Gunicorn >= 25.1.0), pois o serviço dispensa esse canal. Próxima ação — construir a imagem 1.1 e confirmar resposta, usuário e logs sem esse erro.
+A imagem 1.0 registrou erro de permissão em `/.gunicorn` ao iniciar o canal de administração. O Dockerfile passou a usar `--no-control-socket` (Gunicorn >= 25.1.0), pois o serviço dispensa esse canal. O build da imagem 1.1 concluiu 12/12 etapas em 9,9 s. Gunicorn 27.0.1 iniciou sem o erro nos logs observados, com UID/GID 1000 e estado healthy.
+
+O cliente PowerShell alternou entre as portas 8000, 8001, 8000 e 8001. As quatro consultas a /health retornaram HTTP 200 e `{"status":"ok"}`. Ensaio local sem alteração de roteamento ou deploy. Próxima ação — validar o lint com Ruff.
 
 ## Critérios de entrega
 
@@ -27,7 +29,7 @@ A imagem 1.0 registrou erro de permissão em `/.gunicorn` ao iniciar o canal de 
 - [x] Criar Dockerfile e .dockerignore e validar o build local.
 - [x] Conferir healthcheck e resposta HTTP pelo Windows.
 - [x] Conferir usuário não-root e logs em stdout/stderr no container em execução.
-- [ ] Validar a correção do erro de inicialização do canal de administração na imagem 1.1.
+- [x] Validar a correção do erro de inicialização do canal de administração na imagem 1.1.
 - [ ] Configurar GitHub Actions com permissões mínimas, lint Ruff, testes e build Docker. Verificar os resultados e logs sem expor segredos.
 
 ### 17/12 · README.md
