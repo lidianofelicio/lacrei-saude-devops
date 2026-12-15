@@ -4,9 +4,11 @@ Entrega até **18/12/2026 às 23h59, horário de Brasília**. Reservar o dia 18 
 
 ## Retomada
 
-Em 15/12, o comando `docker run --rm python:3.13-slim python --version` retornou `Python 3.13.16` no PowerShell do candidato. O acesso ao Docker pelo Codex retornou permissão negada. A imagem da aplicação ainda não foi construída.
+Em 15/12, o PowerShell confirmou Python 3.13.16 na imagem base. A primeira tentativa de build omitiu o contexto. Com `docker build -t lacrei-saude-api:1.0 .`, o Docker concluiu 12/12 etapas em 13,5 s, incluindo pip check. Imagem local criada.
 
-O PowerShell confirmou Django 5.2.20, asgiref 3.14.0 e sqlparse 0.6.1. Com as versões fixadas e UID/GID 1000, os três testes passaram em 0,005 s (200 e JSON exato, 404, 405). Nenhum banco foi necessário. Próxima ação — construir a imagem e validar a API via HTTP.
+O PowerShell confirmou Django 5.2.20, asgiref 3.14.0 e sqlparse 0.6.1. Com as versões fixadas e UID/GID 1000, os três testes passaram em 0,005 s (200 e JSON exato, 404, 405). Nenhum banco foi necessário.
+
+O Docker reportou `healthy` para lacrei-saude-devops. A consulta pelo Windows a `http://127.0.0.1:8000/health` retornou HTTP 200 e `{"status": "ok"}` via Gunicorn. Próxima ação — verificar usuário e logs do container.
 
 ## Critérios de entrega
 
@@ -20,7 +22,9 @@ O PowerShell confirmou Django 5.2.20, asgiref 3.14.0 e sqlparse 0.6.1. Com as ve
 
 ### 16/12 · Container e automação
 
-- [ ] Criar Dockerfile enxuto, com usuário não-root, e .dockerignore. Validar build, usuário, resposta HTTP e logs em stdout/stderr.
+- [x] Criar Dockerfile e .dockerignore e validar o build local.
+- [x] Conferir healthcheck e resposta HTTP pelo Windows.
+- [ ] Conferir usuário não-root e logs em stdout/stderr no container em execução.
 - [ ] Configurar GitHub Actions com permissões mínimas, lint Ruff, testes e build Docker. Verificar os resultados e logs sem expor segredos.
 
 ### 17/12 · README.md
