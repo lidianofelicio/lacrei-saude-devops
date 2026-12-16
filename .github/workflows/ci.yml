@@ -60,12 +60,25 @@ jobs:
           export DJANGO_SECRET_KEY
           docker run -d --name api-ci -p 127.0.0.1:8000:8000 \
             -e DJANGO_SECRET_KEY "lacrei-api:$GITHUB_SHA"
+      - name: Aguardar o healthcheck do Docker
+        timeout-minutes: 2
+        run: |
+          for attempt in {1..30}; do
+            state=$(docker inspect --format '{{.State.Status}}/{{.State.Health.Status}}' api-ci)
+            echo "Tentativa $attempt de 30 - $state"
+            case "$state" in
+              running/healthy) exit 0 ;;
+              running/starting) sleep 2 ;;
+              *) exit 1 ;;
+            esac
+          done
+          echo "::error::O container não ficou saudável em 60 segundos."
+          exit 1
       - name: Verificar usuário e resposta de saúde
         run: |
           uid=$(docker exec api-ci id -u)
           test "$uid" -ne 0
-          curl --fail --silent --show-error --retry 10 --retry-delay 2 \
-            --retry-connrefused --max-time 5 -o health.json \
+          curl --fail --silent --show-error --max-time 5 -o health.json \
             -w '%{http_code}' http://127.0.0.1:8000/health > status.txt
           test "$(cat status.txt)" = 200
           jq -e '. == {"status":"ok"}' health.json

@@ -16,6 +16,8 @@ O cliente PowerShell alternou entre as portas 8000, 8001, 8000 e 8001. As quatro
 
 No Docker local, o Ruff 0.14.10 retornou `All checks passed!` com Python 3.13 e as regras de `ruff.toml`. O PR #1 foi integrado à main sem execução de CI. Próxima ação — validar o workflow da branch feat/ci-pipeline no GitHub Actions.
 
+Na [primeira execução do PR #2](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49679719303), Ruff, testes e construção da imagem passaram. A consulta HTTP falhou com curl 56 (conexão interrompida). Hipótese: o processo ainda inicializava. O fluxo agora aguarda o healthcheck do Docker antes da consulta externa. Validação pendente em nova execução.
+
 ## Critérios de entrega
 
 ### 15/12 · Aplicação
