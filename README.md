@@ -109,10 +109,50 @@ Cada ambiente teria sua própria `DJANGO_SECRET_KEY` no AWS Secrets Manager. A d
 |---|---|
 | Papel de execução do ECS | Ler a imagem no ECR, enviar logs ao grupo dedicado e usar `secretsmanager:GetSecretValue` apenas no ARN do ambiente. Se houver chave KMS gerenciada pelo cliente, limitar `kms:Decrypt` a essa chave. |
 | Aplicação | Nenhuma permissão de API AWS. O endpoint de saúde não acessa recursos da conta. |
-| Responsável pelo deploy | Atualizar apenas o serviço do ambiente, registrar revisões da tarefa e limitar `iam:PassRole` aos papéis previstos para ECS. Sem leitura do valor dos segredos. |
+| Publicação da imagem | Autenticação temporária no ECR e envio de camadas e imagens limitado ao repositório da API. |
+| Responsável pelo deploy | Atualizar os serviços Blue e Green do ambiente, registrar revisões da tarefa e limitar `iam:PassRole` aos papéis previstos para ECS. Alterar somente a regra de tráfego da API no ALB. Sem leitura do valor dos segredos. |
 | CI de pull requests | Sem credenciais AWS e sem permissão de implantação. |
 
 Referências da AWS — [HTTPS no ALB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html), [sondagens de saúde](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html), [injeção de segredos](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html) e [papel de execução](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html).
+
+## Deploy proposto na AWS
+
+A CI termina no teste do container. O procedimento abaixo descreve uma entrega manual após aprovação, sem infraestrutura provisionada. A proposta usa dois serviços ECS Fargate independentes e uma regra do balanceador com dois grupos de destino. Blue identifica a versão estável neste exemplo. Green recebe a candidata.
+
+```mermaid
+flowchart TD
+    A[Commit aprovado na main] --> B[Publicar imagem no ECR]
+    B --> C[Iniciar Green pelo digest]
+    C --> D{Saúde e HTTPS aprovados?}
+    D -->|Não| E[Manter Blue]
+    D -->|Sim| F[Direcionar tráfego para Green]
+    F --> G{Serviço estável?}
+    G -->|Sim| H[Promover Green]
+    G -->|Não| I[Restaurar tráfego para Blue]
+```
+
+1. **Registrar a versão estável.** Conferir a execução da CI na `main` e registrar o commit, a revisão da tarefa ativa, o digest da imagem, a configuração do proxy e os pesos da regra do ALB. Preservar a imagem anterior no ECR. Os registros devem conter referências aos segredos, nunca os valores.
+2. **Preparar a candidata.** Em uma máquina de publicação autorizada, obter o commit aprovado e construir a imagem. Repetir os testes e o teste HTTP sobre essa imagem antes de publicá-la no Amazon ECR privado com a etiqueta do commit. A CI atual descarta sua imagem, portanto uma reconstrução requer nova validação. Consultar o digest no ECR e usar a referência `<repositorio>@sha256:<digest>` na revisão da tarefa. Fixar também a imagem do proxy e validar o certificado interno.
+3. **Subir o ambiente Green.** Atualizar o serviço inativo com a nova revisão. Manter os pesos de produção em Blue 100 e Green 0, sem afinidade de sessão. Conferir as tarefas em execução, os destinos saudáveis e os logs. Uma regra de teste HTTPS previamente restrita à rede da equipe deve encaminhar apenas para Green. Exigir certificado válido, HTTP 200 e JSON exato em `/health`. Conferir também a resposta 404 de uma rota inexistente.
+4. **Transferir o tráfego.** Após aprovação, editar a ação de encaminhamento da regra de produção do ALB para Blue 0 e Green 100. Verificar qual grupo recebe as requisições pelas métricas do ALB. O corpo de `/health` é igual nas duas versões. Observar erros 5xx, latência, destinos saudáveis e reinícios por 15 minutos. Manter Blue disponível durante essa janela.
+5. **Concluir.** Se o serviço estiver estável, registrar a revisão e o digest aprovados, retirar a regra temporária de teste e reduzir as tarefas do grupo anterior. Manter a revisão e as imagens necessárias para recuperação. Na primeira implantação, sem versão estável anterior, só abrir o acesso público após concluir a validação privada.
+
+## Rollback manual
+
+O objetivo é recuperar a última versão saudável sem reconstruir imagens. Os limites abaixo são critérios propostos para esta demonstração.
+
+| Situação | Ação |
+|---|---|
+| Falha antes da troca | Cancelar a promoção e manter Blue em 100%. Investigar Green pelos eventos do ECS e logs do container. |
+| Após a troca, nenhum destino saudável, três falhas consecutivas de saúde em intervalos de 10 s ou regressão confirmada | Suspender novas entregas. Confirmar a saúde de Blue e restaurar os pesos Blue 100 e Green 0 na regra de produção. O balanceador não transfere automaticamente o peso de um grupo sem destinos saudáveis. |
+| Blue já foi reduzido | Restaurar a quantidade de tarefas usando a revisão estável e conferir o digest em execução. Aguardar destinos saudáveis antes de devolver o tráfego. |
+| Nenhuma versão saudável | Evitar alternâncias repetidas. Acionar o responsável pelo incidente, restringir o tráfego, investigar certificados, segredos e rede e recuperar a última revisão comprovadamente funcional. |
+
+Após a reversão, confirmar o grupo ativo no ALB e a revisão no ECS. Repetir a consulta HTTPS externa três vezes, exigir HTTP 200 e o JSON esperado e observar a normalização dos erros e da latência. Registrar horários, versões, motivo e resultado antes de reabrir entregas. Esta API não usa banco de dados. Se futuramente houver migrações, validar compatibilidade com a versão anterior antes de reverter.
+
+**Ensaio local.** As imagens 1.0 e 1.1 responderam em portas distintas. Alternar o endereço do cliente testou a disponibilidade de ambas. A troca da regra do ALB e a reversão na AWS permanecem propostas.
+
+Referências — [publicação no ECR](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-push.html), [definição de tarefa Fargate](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html) e [encaminhamento ponderado no ALB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/rule-action-types.html).
 
 ## Diagnóstico e decisões
 
@@ -120,6 +160,12 @@ Na [primeira execução da CI](https://github.com/lidianofelicio/lacrei-saude-de
 
 Na imagem 1.0, a rota de saúde respondia apesar de um erro de permissão em `/.gunicorn`. O canal administrativo do Gunicorn tentava criar um diretório na raiz. Como o serviço dispensa esse canal, a versão 1.1 o desativou com `--no-control-socket`. A nova execução manteve UID 1000, respondeu HTTP 200 e iniciou sem o erro nos logs observados.
 
+## Melhorias futuras
+
+- Fixar a imagem base por digest e travar as dependências do servidor para tornar builds reproduzíveis.
+- Publicar a própria imagem aprovada na CI e promover o mesmo digest após revisão, com credenciais temporárias e aprovação por ambiente.
+- Criar alertas de destinos indisponíveis e erros 5xx e ensaiar o rollback em homologação.
+
 ## Uso de IA e Refatoração
 
-ChatGPT e Codex auxiliaram na API, testes, configuração Docker e documentação. A primeira configuração gerada não previu a tentativa de escrita do Gunicorn na raiz. A inspeção dos logs revelou a falha e orientou a correção descrita acima. Os testes e as duas imagens foram executados localmente com Docker. A execução nativa no Windows ainda precisa de validação.
+ChatGPT e Codex auxiliaram na API, nos testes, no Dockerfile, no workflow e na documentação. A configuração inicial deixou o Gunicorn tentar escrever na raiz e consultou o container antes de confirmar sua disponibilidade. Após revisar os logs, desativamos o canal administrativo e adicionamos a espera pelo healthcheck. Validamos as mudanças no Docker local e no [GitHub Actions](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49788358259). A execução nativa no Windows e a arquitetura AWS não foram validadas nesse ambiente.
