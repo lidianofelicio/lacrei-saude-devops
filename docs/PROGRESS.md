@@ -18,7 +18,7 @@ No Docker local, o Ruff 0.14.10 retornou `All checks passed!` com Python 3.13 e 
 
 Na [primeira execução do PR #2](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49679719303), a consulta HTTP falhou com curl 56. Após aguardar o healthcheck, os três jobs passaram no PR e na [main após o merge](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49785331332) em 16/12.
 
-Em 16/12, na branch feat/security, o Ruff passou e os quatro testes Django foram aprovados no Docker local em 0,006 s de testes. A nova verificação confirmou HTTP 200 sem autorização CORS para a origem externa simulada. Documentados os controles locais e a proposta de TLS, IAM e Secrets Manager. Próxima ação — validar o PR de segurança na CI e detalhar deploy e rollback.
+Em 16/12, na branch feat/security, o Ruff passou e os quatro testes Django foram aprovados no Docker local em 0,006 s de testes. A nova verificação confirmou HTTP 200 sem autorização CORS para a origem externa simulada. Documentados os controles locais e a proposta de TLS, IAM e Secrets Manager. O PR #3 foi integrado no commit `ea30ed2`. A [CI na main](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49788358259) passou nos três jobs, incluindo quatro testes Django. Próxima ação — revisar a documentação de deploy e rollback e validar a entrega em cópia limpa.
 
 ## Critérios de entrega
 
@@ -41,11 +41,11 @@ Em 16/12, na branch feat/security, o Ruff passou e os quatro testes Django foram
 
 ### 17/12 · README.md
 
-- [ ] Explicar execução local e Docker, configuração, testes, logs e fluxo de CI/CD com diagrama.
-- [ ] Descrever deploy proposto, HTTPS/TLS, CORS, menor privilégio no IAM e gestão de segredos via AWS Secrets Manager ou GitHub Secrets.
-- [ ] Detalhar rollback para imagem anterior identificada por digest, critérios de acionamento, verificação e resposta se a recuperação falhar.
-- [ ] Incluir checklist de segurança, decisões técnicas, erros encontrados e melhorias futuras.
-- [ ] Incluir “Uso de IA e Refatoração” com tarefas assistidas, limitações observadas, mudanças e verificações reais.
+- [x] Explicar execução local e Docker, configuração, testes, logs e fluxo de CI/CD com diagrama.
+- [x] Descrever deploy proposto, HTTPS/TLS, CORS, menor privilégio no IAM e gestão de segredos via AWS Secrets Manager ou GitHub Secrets.
+- [x] Detalhar rollback para imagem anterior identificada por digest, critérios de acionamento, verificação e resposta se a recuperação falhar.
+- [x] Incluir checklist de segurança, decisões técnicas, erros encontrados e melhorias futuras.
+- [x] Incluir “Uso de IA e Refatoração” com tarefas assistidas, limitações observadas, mudanças e verificações reais.
 
 ### 18/12 · Revisão e envio
 
