@@ -16,7 +16,9 @@ O cliente PowerShell alternou entre as portas 8000, 8001, 8000 e 8001. As quatro
 
 No Docker local, o Ruff 0.14.10 retornou `All checks passed!` com Python 3.13 e as regras de `ruff.toml`. O PR #1 foi integrado à main sem execução de CI.
 
-Na [primeira execução do PR #2](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49679719303), a consulta HTTP falhou com curl 56. Após aguardar o healthcheck, os três jobs passaram no PR e na [main após o merge](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49785331332) em 16/12. Próxima ação — validar o teste de CORS na branch feat/security.
+Na [primeira execução do PR #2](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49679719303), a consulta HTTP falhou com curl 56. Após aguardar o healthcheck, os três jobs passaram no PR e na [main após o merge](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49785331332) em 16/12.
+
+Em 16/12, na branch feat/security, o Ruff passou e os quatro testes Django foram aprovados no Docker local em 0,006 s de testes. A nova verificação confirmou HTTP 200 sem autorização CORS para a origem externa simulada. Documentados os controles locais e a proposta de TLS, IAM e Secrets Manager. Próxima ação — validar o PR de segurança na CI e detalhar deploy e rollback.
 
 ## Critérios de entrega
 

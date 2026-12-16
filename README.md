@@ -79,6 +79,41 @@ O monitor de saúde consulta a API diretamente e dispensa acesso por JavaScript 
 
 O navegador impede a leitura da resposta pelo script de outra origem. Clientes como curl continuam podendo consultar a rota. CORS não substitui autenticação ou autorização. Se houver uma interface web em outro domínio, a proposta é autorizar apenas origens HTTPS explícitas por ambiente e os métodos e cabeçalhos necessários, sem liberar `*`.
 
+## Checklist de segurança
+
+Controles aplicados no repositório e na CI
+
+- [x] O Git ignora `.env`. O arquivo `.env.example` contém somente nomes e valores de exemplo. O `.dockerignore` limita a cópia ao código e às dependências necessárias.
+- [x] O Django usa `DEBUG = False`, restringe os hosts e exige uma chave na inicialização. Os testes e o pipeline geram chaves temporárias. A CI mascara o valor usado no container.
+- [x] A imagem executa o Gunicorn com UID/GID 1000. A CI reprova UID 0, aguarda o estado saudável e confere HTTP 200 e o JSON exato.
+- [x] O workflow concede apenas `contents: read`, fixa as Actions por SHA e desativa a persistência das credenciais do checkout.
+- [x] A resposta de saúde não libera leitura pela origem externa testada. O log de acesso do Gunicorn registra método, status e duração, sem URL, corpo ou cabeçalhos.
+
+## Segurança proposta para a AWS
+
+Esta arquitetura não foi provisionada. O HTTP mostrado nos exemplos locais fica restrito ao computador de desenvolvimento.
+
+### HTTPS e acesso à rede
+
+O Application Load Balancer (ALB) receberia as conexões públicas na porta 443 com certificado do AWS Certificate Manager para o domínio da API e política TLS 1.2 ou superior. A porta 80 serviria apenas para redirecionar para HTTPS. As tarefas do ECS Fargate ficariam em sub-redes privadas, sem IP público. O grupo de segurança das tarefas aceitaria a porta de serviço apenas do grupo do ALB.
+
+Para manter TLS também no trecho privado, a tarefa incluiria um proxy TLS na porta 8443. O ALB usaria um grupo de destinos HTTPS e o proxy encaminharia para o Gunicorn na mesma tarefa em `127.0.0.1:8000`. A porta 8000 ficaria inacessível pela rede. A imagem atual da API, isoladamente, serve HTTP.
+
+O ALB consultaria `GET /health` por HTTPS. Como a sondagem usa o IP privado do destino no cabeçalho `Host`, o proxy aceitaria esse host apenas para a sondagem e encaminharia essa requisição com `Host: 127.0.0.1`. Para o tráfego normal, validaria e preservaria o domínio público. Em produção, `DJANGO_ALLOWED_HOSTS` incluiria esse domínio e `127.0.0.1`, sem curingas. Antes de liberar tráfego, verificar certificado, redirecionamento, saúde dos destinos e rejeição de hosts desconhecidos.
+
+### Segredos e permissões IAM
+
+Cada ambiente teria sua própria `DJANGO_SECRET_KEY` no AWS Secrets Manager. A definição de tarefa do ECS referenciaria o ARN do segredo em `secrets`. O ECS injetaria o valor ao iniciar o container. Após uma rotação, iniciar novas tarefas, validar a saúde e substituir as antigas. Nunca imprimir o ambiente nos logs.
+
+| Identidade | Acesso previsto |
+|---|---|
+| Papel de execução do ECS | Ler a imagem no ECR, enviar logs ao grupo dedicado e usar `secretsmanager:GetSecretValue` apenas no ARN do ambiente. Se houver chave KMS gerenciada pelo cliente, limitar `kms:Decrypt` a essa chave. |
+| Aplicação | Nenhuma permissão de API AWS. O endpoint de saúde não acessa recursos da conta. |
+| Responsável pelo deploy | Atualizar apenas o serviço do ambiente, registrar revisões da tarefa e limitar `iam:PassRole` aos papéis previstos para ECS. Sem leitura do valor dos segredos. |
+| CI de pull requests | Sem credenciais AWS e sem permissão de implantação. |
+
+Referências da AWS — [HTTPS no ALB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html), [sondagens de saúde](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html), [injeção de segredos](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html) e [papel de execução](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html).
+
 ## Diagnóstico e decisões
 
 Na [primeira execução da CI](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49679719303), o curl recebeu uma conexão interrompida (erro 56) logo após iniciar o container. A hipótese foi uma consulta prematura. O pipeline passou a aguardar o estado `healthy` por até cerca de 60 segundos antes de verificar a porta publicada. Na [execução seguinte](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49680683221), o estado mudou de `starting` para `healthy` na quarta consulta e a API respondeu HTTP 200.
