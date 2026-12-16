@@ -73,7 +73,15 @@ flowchart TD
 
 O build identifica a imagem pelo SHA da execução. O teste inicia o container com uma chave descartável, verifica o usuário sem privilégios de root e exige HTTP 200 com o JSON esperado. A etapa final coleta logs e remove o container. Consulte a aba [Actions](https://github.com/lidianofelicio/lacrei-saude-devops/actions) para ver a saída de cada etapa. O fluxo termina no ambiente de CI, sem publicar imagens ou executar deploy.
 
+## Política de CORS
+
+O monitor de saúde consulta a API diretamente e dispensa acesso por JavaScript de outros sites. Por isso, a resposta de `GET /health` não inclui `Access-Control-Allow-Origin`. O teste de CORS envia uma origem externa fictícia e verifica tanto o HTTP 200 quanto a ausência desse cabeçalho.
+
+O navegador impede a leitura da resposta pelo script de outra origem. Clientes como curl continuam podendo consultar a rota. CORS não substitui autenticação ou autorização. Se houver uma interface web em outro domínio, a proposta é autorizar apenas origens HTTPS explícitas por ambiente e os métodos e cabeçalhos necessários, sem liberar `*`.
+
 ## Diagnóstico e decisões
+
+Na [primeira execução da CI](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49679719303), o curl recebeu uma conexão interrompida (erro 56) logo após iniciar o container. A hipótese foi uma consulta prematura. O pipeline passou a aguardar o estado `healthy` por até cerca de 60 segundos antes de verificar a porta publicada. Na [execução seguinte](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49680683221), o estado mudou de `starting` para `healthy` na quarta consulta e a API respondeu HTTP 200.
 
 Na imagem 1.0, a rota de saúde respondia apesar de um erro de permissão em `/.gunicorn`. O canal administrativo do Gunicorn tentava criar um diretório na raiz. Como o serviço dispensa esse canal, a versão 1.1 o desativou com `--no-control-socket`. A nova execução manteve UID 1000, respondeu HTTP 200 e iniciou sem o erro nos logs observados.
 

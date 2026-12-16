@@ -7,6 +7,11 @@ class HealthTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
 
+    def test_health_does_not_grant_cross_origin_access(self):
+        response = self.client.get("/health", HTTP_ORIGIN="https://exemplo.invalid")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+
     def test_write_methods_rejected(self):
         for method in ("POST", "PUT", "PATCH", "DELETE"):
             with self.subTest(method=method):

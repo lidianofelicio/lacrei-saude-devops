@@ -14,9 +14,9 @@ A imagem 1.0 registrou erro de permissão em `/.gunicorn` ao iniciar o canal de 
 
 O cliente PowerShell alternou entre as portas 8000, 8001, 8000 e 8001. As quatro consultas a /health retornaram HTTP 200 e `{"status":"ok"}`. Ensaio local sem alteração de roteamento ou deploy.
 
-No Docker local, o Ruff 0.14.10 retornou `All checks passed!` com Python 3.13 e as regras de `ruff.toml`. O PR #1 foi integrado à main sem execução de CI. Próxima ação — validar o workflow da branch feat/ci-pipeline no GitHub Actions.
+No Docker local, o Ruff 0.14.10 retornou `All checks passed!` com Python 3.13 e as regras de `ruff.toml`. O PR #1 foi integrado à main sem execução de CI.
 
-Na [primeira execução do PR #2](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49679719303), Ruff, testes e construção da imagem passaram. A consulta HTTP falhou com curl 56 (conexão interrompida). Hipótese: o processo ainda inicializava. O fluxo agora aguarda o healthcheck do Docker antes da consulta externa. Validação pendente em nova execução.
+Na [primeira execução do PR #2](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49679719303), a consulta HTTP falhou com curl 56. Após aguardar o healthcheck, os três jobs passaram no PR e na [main após o merge](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49785331332) em 16/12. Próxima ação — validar o teste de CORS na branch feat/security.
 
 ## Critérios de entrega
 
@@ -35,7 +35,7 @@ Na [primeira execução do PR #2](https://github.com/lidianofelicio/lacrei-saude
 - [x] Conferir usuário não-root e logs em stdout/stderr no container em execução.
 - [x] Validar a correção do erro de inicialização do canal de administração na imagem 1.1.
 - [x] Executar o lint com Ruff no Docker local.
-- [ ] Configurar GitHub Actions com permissões mínimas, lint Ruff, testes e build Docker. Verificar os resultados e logs sem expor segredos.
+- [x] Configurar GitHub Actions com permissões mínimas, lint Ruff, testes e build Docker. Verificar os resultados e logs sem expor segredos.
 
 ### 17/12 · README.md
 
