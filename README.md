@@ -56,6 +56,23 @@ $env:DJANGO_SECRET_KEY = .\.venv\Scripts\python.exe -c "import secrets; print(se
 
 Consulte [a rota de saúde](http://127.0.0.1:8080/health). Use Ctrl+C para encerrar o servidor de desenvolvimento e `Remove-Item Env:DJANGO_SECRET_KEY` para limpar a variável da sessão. O arquivo `.env.example` documenta os nomes das variáveis. O Django lê os valores do ambiente do processo.
 
+## Integração contínua
+
+O [workflow de CI](.github/workflows/ci.yml) é acionado por pull requests destinados à `main` e por pushes na `main`. Cada execução usa máquinas temporárias do GitHub Actions com acesso de leitura ao conteúdo do repositório. Um novo envio para o mesmo PR cancela a execução anterior em andamento.
+
+```mermaid
+flowchart TD
+    A[PR ou push na main] --> B[Lint com Ruff]
+    A --> C[Testes Django]
+    B --> D{Ambos passaram?}
+    C --> D
+    D -->|Sim| E[Build Docker]
+    D -->|Não| F[Build ignorado]
+    E --> G[Validar UID e GET /health]
+```
+
+O build identifica a imagem pelo SHA da execução. O teste inicia o container com uma chave descartável, verifica o usuário sem privilégios de root e exige HTTP 200 com o JSON esperado. A etapa final coleta logs e remove o container. Consulte a aba [Actions](https://github.com/lidianofelicio/lacrei-saude-devops/actions) para ver a saída de cada etapa. O fluxo termina no ambiente de CI, sem publicar imagens ou executar deploy.
+
 ## Diagnóstico e decisões
 
 Na imagem 1.0, a rota de saúde respondia apesar de um erro de permissão em `/.gunicorn`. O canal administrativo do Gunicorn tentava criar um diretório na raiz. Como o serviço dispensa esse canal, a versão 1.1 o desativou com `--no-control-socket`. A nova execução manteve UID 1000, respondeu HTTP 200 e iniciou sem o erro nos logs observados.
