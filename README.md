@@ -40,7 +40,7 @@ O Ruff verifica o código com as regras de `ruff.toml`. O diretório do projeto 
 docker run --rm lacrei-saude-api:local python manage.py test -v 2
 ```
 
-Os testes verificam o conteúdo exato da resposta, o erro 404 para uma rota inexistente e o erro 405 para POST, PUT, PATCH e DELETE em `/health`. O comando de teste gera sua própria chave temporária.
+Os quatro testes verificam o JSON de `/health`, a ausência de autorização CORS para uma origem externa, o erro 404 para uma rota inexistente e o erro 405 para POST, PUT, PATCH e DELETE em `/health`. O comando de teste gera sua própria chave temporária.
 
 ## Execução local sem Docker
 
@@ -160,7 +160,17 @@ Na [primeira execução da CI](https://github.com/lidianofelicio/lacrei-saude-de
 
 Na imagem 1.0, a rota de saúde respondia apesar de um erro de permissão em `/.gunicorn`. O canal administrativo do Gunicorn tentava criar um diretório na raiz. Como o serviço dispensa esse canal, a versão 1.1 o desativou com `--no-control-socket`. A nova execução manteve UID 1000, respondeu HTTP 200 e iniciou sem o erro nos logs observados.
 
+### Validação em cópia limpa
+
+Em 16/12/2026, a partir de um novo clone da `main` (`371a31d`), o build no Docker Desktop terminou em 10,2 s. O container ficou `healthy`, executou com UID/GID 1000 e respondeu ao PowerShell com HTTP 200 e `{"status": "ok"}`. Os quatro testes Django passaram na imagem construída e o Ruff 0.14.10 aprovou o código em um container separado.
+
+Os logs registraram um `WORKER TIMEOUT` às 12:35:21 UTC. O worker aguardava dados da conexão e ainda não havia lido a URI. No segundo seguinte, o Gunicorn iniciou outro worker e as consultas voltaram a receber HTTP 200. A mensagem sobre possível falta de memória não confirma a causa. O indicador `OOMKilled` do container era `false` e a medição de memória ocorreu depois do incidente.
+
+Cinco consultas posteriores ao `/health`, lançadas por tarefas do PowerShell, retornaram HTTP 200 entre 2,550 e 4,040 ms. Esse ensaio não reproduziu a espera pela leitura da URI. Mantivemos a configuração original até investigar a causa.
+
 ## Melhorias futuras
+
+- Comparar a latência de `/health` e o consumo de memória com diferentes configurações de workers em um teste controlado com conexões ociosas.
 
 - Fixar a imagem base por digest e travar as dependências do servidor para tornar builds reproduzíveis.
 - Publicar a própria imagem aprovada na CI e promover o mesmo digest após revisão, com credenciais temporárias e aprovação por ambiente.
