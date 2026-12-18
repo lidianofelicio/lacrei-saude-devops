@@ -40,7 +40,7 @@ O Ruff verifica o código com as regras de `ruff.toml`. O diretório do projeto 
 docker run --rm lacrei-saude-api:local python manage.py test -v 2
 ```
 
-Os testes verificam o conteúdo exato da resposta, o erro 404 para uma rota inexistente e o erro 405 para POST, PUT, PATCH e DELETE em `/health`. O comando de teste gera sua própria chave temporária.
+Os quatro testes verificam o JSON de `/health`, a ausência de autorização CORS para uma origem externa, o erro 404 para uma rota inexistente e o erro 405 para POST, PUT, PATCH e DELETE em `/health`. O comando de teste gera sua própria chave temporária.
 
 ## Execução local sem Docker
 
@@ -160,12 +160,37 @@ Na [primeira execução da CI](https://github.com/lidianofelicio/lacrei-saude-de
 
 Na imagem 1.0, a rota de saúde respondia apesar de um erro de permissão em `/.gunicorn`. O canal administrativo do Gunicorn tentava criar um diretório na raiz. Como o serviço dispensa esse canal, a versão 1.1 o desativou com `--no-control-socket`. A nova execução manteve UID 1000, respondeu HTTP 200 e iniciou sem o erro nos logs observados.
 
+### Validação em cópia limpa
+
+Em 16/12/2026, a partir de um novo clone da `main` (`371a31d`), o build no Docker Desktop terminou em 10,2 s. O container ficou `healthy`, executou com UID/GID 1000 e respondeu ao PowerShell com HTTP 200 e `{"status": "ok"}`. Os quatro testes Django passaram na imagem construída e o Ruff 0.14.10 aprovou o código em um container separado.
+
+Os logs registraram um `WORKER TIMEOUT` às 12:35:21 UTC. O worker aguardava dados da conexão e ainda não havia lido a URI. No segundo seguinte, o Gunicorn iniciou outro worker e as consultas voltaram a receber HTTP 200. A mensagem sobre possível falta de memória não confirma a causa. O indicador `OOMKilled` do container era `false` e a medição de memória ocorreu depois do incidente.
+
+Cinco consultas posteriores ao `/health`, lançadas por tarefas do PowerShell, retornaram HTTP 200 entre 2,550 e 4,040 ms. Esse ensaio não reproduziu a espera pela leitura da URI.
+
+### Escolha da configuração do Gunicorn
+
+Em 17/12/2026, comparamos três configurações na mesma imagem, em um container sem rede externa e com o healthcheck automático desativado durante a medição. Para cada configuração, medimos cinco consultas locais a `/health`. Depois, abrimos uma conexão sem enviar dados por dois segundos e consultamos a rota por outra conexão 200 ms após a abertura da primeira. Todas as consultas retornaram HTTP 200 e o JSON esperado.
+
+| Worker | Processos × threads | Mediana normal | Com conexão ociosa | Memória PSS |
+|---|---|---:|---:|---:|
+| sync | 1 × 1 | 0,53 ms | 1.801,11 ms | 56,8 MiB |
+| gthread | 1 × 2 | 0,80 ms | 1,38 ms | 56,8 MiB |
+| gthread | 2 × 2 | 0,75 ms | 1,44 ms | 88,6 MiB |
+
+Escolhemos `gthread` com um worker e duas threads. Nesse ensaio, a API respondeu enquanto a outra conexão permanecia aberta e manteve a mesma memória proporcional (PSS) observada com `sync`. O segundo worker consumiu 31,8 MiB adicionais. A amostra de uma consulta por configuração com conexão ociosa demonstra o atraso nesse cenário específico. A causa do timeout original segue desconhecida.
+
+Na validação local da imagem 1.2, o Gunicorn 27.0.1 iniciou com `gthread`, o container ficou `healthy` e `GET /health` retornou HTTP 200 com o JSON esperado pela porta publicada no Windows. Os quatro testes Django passaram.
+
 ## Melhorias futuras
 
+- Repetir as medições sob carga representativa e avaliar o impacto do reinício do único worker na disponibilidade.
 - Fixar a imagem base por digest e travar as dependências do servidor para tornar builds reproduzíveis.
 - Publicar a própria imagem aprovada na CI e promover o mesmo digest após revisão, com credenciais temporárias e aprovação por ambiente.
 - Criar alertas de destinos indisponíveis e erros 5xx e ensaiar o rollback em homologação.
 
 ## Uso de IA e Refatoração
+
+O Codex preparou o ensaio local com uma conexão ociosa. A comparação orientou a escolha de um worker com duas threads em vez dos dois workers sugeridos inicialmente. O teste mediu o efeito de uma conexão em espera, sem reproduzir o timeout original.
 
 ChatGPT e Codex auxiliaram na API, nos testes, no Dockerfile, no workflow e na documentação. A configuração inicial deixou o Gunicorn tentar escrever na raiz e consultou o container antes de confirmar sua disponibilidade. Após revisar os logs, desativamos o canal administrativo e adicionamos a espera pelo healthcheck. Validamos as mudanças no Docker local e no [GitHub Actions](https://github.com/lidianofelicio/lacrei-saude-devops/actions/runs/49788358259). A execução nativa no Windows e a arquitetura AWS não foram validadas nesse ambiente.
